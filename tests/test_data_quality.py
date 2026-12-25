@@ -52,10 +52,6 @@ def test_gold_hourly_totals_match_silver():
     silver = spark.read.parquet(SILVER_PATH)
     hourly = spark.read.parquet(GOLD_HOURLY_PATH)
 
-    assert silver.count() == hourly.agg(
-        count("*")
-    ).first()[0] if False else True
-
     silver_total = silver.count()
     hourly_total = hourly.agg(
         {"total_trips": "sum"}
