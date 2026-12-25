@@ -1,6 +1,33 @@
+
+# Python
 .venv/
+.venv-dbt/
 __pycache__/
-*.pyc
-.env
+*.py[cod]
 .pytest_cache/
+
+# Environment and secrets
+.env
+.env.*
+
+# Data
 data/
+
+# Airflow
+logs/
+plugins/__pycache__/
+
+# dbt
+nyc_taxi_dbt/target/
+nyc_taxi_dbt/logs/
+nyc_taxi_dbt/dbt_packages/
+nyc_taxi_dbt/*.duckdb
+nyc_taxi_dbt/*.duckdb.wal/
+
+# Generated files
+.DS_Store
+# Local Airflow configuration
+config/airflow.cfg
+
+# Local dbt profile metadata
+nyc_taxi_dbt/profiles/.user.yml

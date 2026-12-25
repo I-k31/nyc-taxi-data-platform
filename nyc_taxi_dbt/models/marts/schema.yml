@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: mart_hourly_demand
+    description: "Hourly NYC taxi demand and revenue metrics."
+    columns:
+      - name: pickup_date
+        data_tests:
+          - not_null
+      - name: pickup_hour
+        data_tests:
+          - not_null
+      - name: total_trips
+        data_tests:
+          - not_null
+          - positive_values
+
+  - name: mart_daily_demand
+    description: "Daily NYC taxi demand and revenue metrics."
+    columns:
+      - name: pickup_date
+        data_tests:
+          - not_null
+          - unique
+      - name: total_trips
+        data_tests:
+          - not_null
+          - positive_values
+  - name: mart_zone_demand
+    description: "Pickup demand and revenue metrics by taxi zone."
+    columns:
+      - name: pickup_location_id
+        data_tests:
+          - not_null
+          - unique
+      - name: total_trips
+        data_tests:
+          - not_null
+          - positive_values
+  

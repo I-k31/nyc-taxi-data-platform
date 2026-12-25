@@ -1,0 +1,7 @@
+nyc_taxi_dbt:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: /opt/airflow/project/nyc_taxi_dbt/nyc_taxi.duckdb
+      threads: 1
