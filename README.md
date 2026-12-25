@@ -81,4 +81,231 @@ PySpark generates three analytical datasets:
 
 | Dataset | Aggregation |
 |---|---|
-| `hour
+| `hourly_demand` | Trip demand by pickup date and hour |
+| `daily_metrics` | Daily trip counts and average trip metrics |
+| `zone_demand` | Trip demand by pickup taxi zone |
+
+These outputs provide structured datasets for downstream analysis and reporting.
+
+### 4. SQL Transformations — dbt
+
+dbt and DuckDB provide a second transformation workflow using SQL.
+
+**Staging model**
+- `stg_taxi_trips`: Reads cleaned Silver Parquet data, standardizes column names, and selects relevant trip attributes.
+
+**Mart models**
+- `mart_hourly_demand`
+- `mart_daily_demand`
+- `mart_zone_demand`
+
+The mart models generate analytical metrics including trip volumes, average trip distance, average duration, and fare revenue.
+
+The dbt outputs were validated against the corresponding PySpark Gold datasets to confirm consistency.
+
+## Workflow Orchestration
+
+Apache Airflow orchestrates the complete pipeline through six dependent tasks:
+
+1. `download_taxi_data` — downloads the source dataset.
+2. `bronze_to_silver` — cleans and transforms raw data using PySpark.
+3. `silver_to_gold` — generates analytical aggregations.
+4. `run_data_quality_tests` — executes Python data-quality checks.
+5. `dbt_run_models` — builds the dbt staging and mart models.
+6. `dbt_test_models` — runs dbt data tests.
+
+The dependency structure ensures that downstream transformations and tests execute only after their prerequisite tasks succeed.
+
+The complete six-task DAG was executed successfully in Airflow.
+
+## Data Quality & Validation
+
+Data quality is incorporated into both the PySpark and dbt workflows.
+
+**Python data-quality checks**
+- Duplicate record validation.
+- Missing pickup timestamp validation.
+- Invalid trip distance validation.
+- Reconciliation of Gold and Silver trip counts.
+
+**dbt data tests**
+- Not-null constraints.
+- Uniqueness constraints.
+- Positive-value validation for trip counts.
+
+**Cross-platform validation**
+
+The dbt analytical outputs were compared against the corresponding PySpark Gold datasets:
+
+| Validation | Result |
+|---|---:|
+| Hourly aggregation records compared | 748 |
+| Matching hourly trip counts | 748 / 748 |
+| Daily aggregation records compared | 33 |
+| Matching daily trip counts | 33 / 33 |
+| Zone aggregation records compared | 259 |
+| Matching zone trip counts | 259 / 259 |
+| Selected dbt tests passed | 12 / 12 |
+
+All compared aggregation counts matched.
+
+## Results
+
+Processing the January 2025 dataset produced the following results:
+
+| Metric | Records |
+|---|---:|
+| Original Bronze records | 3,475,226 |
+| Cleaned Silver records | 3,253,310 |
+| Records removed during cleaning | 221,916 |
+| Percentage removed | 6.39% |
+
+**Gold layer outputs**
+
+| Dataset | Records |
+|---|---:|
+| Hourly demand | 748 |
+| Daily metrics | 33 |
+| Zone demand | 259 |
+
+The final pipeline successfully completed all six Airflow tasks, including the dbt model execution and testing stages.
+
+## Repository Structure
+
+```text
+nyc-taxi-data-platform/
+│
+├── dags/
+│   └── nyc_taxi_pipeline.py
+│
+├── src/
+│   ├── ingestion/
+│   │   └── download_taxi_data.py
+│   │
+│   └── transformation/
+│       ├── bronze_to_silver.py
+│       └── silver_to_gold.py
+│
+├── tests/
+│   └── test_data_quality.py
+│
+├── nyc_taxi_dbt/
+│   ├── models/
+│   │   ├── staging/
+│   │   │   └── stg_taxi_trips.sql
+│   │   │
+│   │   └── marts/
+│   │       ├── mart_hourly_demand.sql
+│   │       ├── mart_daily_demand.sql
+│   │       ├── mart_zone_demand.sql
+│   │       └── schema.yml
+│   │
+│   ├── profiles/
+│   │   └── profiles.yml
+│   │
+│   ├── tests/
+│   │   └── generic/
+│   │       └── positive_values.sql
+│   │
+│   └── dbt_project.yml
+│
+├── Dockerfile
+├── docker-compose.yaml
+├── .gitignore
+└── README.md
+```
+
+Runtime data, generated databases, logs, and local environment files are excluded from version control.
+
+## Running the Project
+
+### Prerequisites
+
+- Docker Desktop with Docker Compose
+- WSL2 with Ubuntu (for the documented development environment)
+- Git
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/I-k31/nyc-taxi-data-platform.git
+
+cd nyc-taxi-data-platform
+```
+
+### 2. Configure environment variables
+
+Create a local `.env` file containing the Airflow user ID and a Fernet key:
+
+```bash
+printf "AIRFLOW_UID=%s\nFERNET_KEY=%s\n" \
+"$(id -u)" \
+"$(python -c 'import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())')" \
+> .env
+```
+
+Keep this file private. It is excluded from Git.
+
+### 3. Build the Airflow image
+
+```bash
+docker compose build
+```
+
+The custom image includes Java, PySpark, and the dbt DuckDB adapter.
+
+### 4. Initialize Airflow
+
+```bash
+docker compose up airflow-init
+```
+
+### 5. Start the services
+
+```bash
+docker compose up -d
+```
+
+Check service health:
+
+```bash
+docker compose ps
+```
+
+### 6. Access the Airflow interface
+
+Open:
+
+```text
+http://localhost:8080
+```
+
+For the default local Airflow configuration, the initial credentials are:
+
+- Username: `airflow`
+- Password: `airflow`
+
+Find `nyc_taxi_etl_pipeline` in the DAG list and trigger a run.
+
+The DAG executes ingestion, transformations, Python data-quality checks, dbt model builds, and dbt tests in sequence.
+
+## Data Source
+
+NYC Taxi & Limousine Commission (TLC) — Yellow Taxi Trip Records, January 2025.
+
+[Download the January 2025 source dataset](https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2025-01.parquet)
+
+## Project Scope
+
+This implementation processes a single monthly dataset and runs within a local Docker-based environment. It demonstrates batch ingestion, layered data storage, data transformation, SQL modelling, workflow orchestration, and data validation.
+
+The project is a portfolio implementation rather than a production deployment. Cloud storage, automated monthly ingestion, and production monitoring are potential future extensions.
+
+## Author
+
+**Izan K.**
+
+Mathematics & Statistics student interested in data engineering, analytics engineering, and data science.
+
+- GitHub: [I-k31](https://github.com/I-k31)
+- Project: [NYC Taxi Data Engineering Platform](https://github.com/I-k31/nyc-taxi-data-platform)
